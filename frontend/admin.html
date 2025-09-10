@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>จัดการสินค้า - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .product-image {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+        }
+        .form-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .image-preview {
+            max-width: 200px;
+            max-height: 150px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px dashed #dee2e6;
+        }
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            transition: border-color 0.3s;
+        }
+        .upload-area:hover {
+            border-color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="#">👨‍💼 Admin Panel</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="index.html">🏠 กลับหน้าหลัก</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row">
+            <!-- ฟอร์มเพิ่ม/แก้ไขสินค้า -->
+            <div class="col-md-4">
+                <div class="form-section">
+                    <h4 id="form-title">➕ เพิ่มสินค้าใหม่</h4>
+                    
+                    <form id="product-form">
+                        <input type="hidden" id="product-id">
+                        
+                        <div class="mb-3">
+                            <label class="form-label">ชื่อสินค้า</label>
+                            <input type="text" class="form-control" id="product-name" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">ราคา (บาท)</label>
+                            <input type="number" class="form-control" id="product-price" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">หมวดหมู่</label>
+                            <select class="form-control" id="product-category" required>
+                                <option value="">เลือกหมวดหมู่</option>
+                                <option value="smartphone">มือถือ</option>
+                                <option value="laptop">โน้ตบุ๊ก</option>
+                                <option value="tablet">แท็บเล็ต</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">รายละเอียด</label>
+                            <textarea class="form-control" id="product-description" rows="3" required></textarea>
+                        </div>
+
+                        <!-- ส่วน Upload รูปภาพใหม่ -->
+                        <div class="mb-3">
+                            <label class="form-label">รูปภาพสินค้า</label>
+                            
+                            <!-- Upload Area -->
+                            <div class="upload-area" id="upload-area">
+                                <input type="file" class="form-control" id="product-image-file" 
+                                       accept="image/*" style="display: none;">
+                                <div id="upload-placeholder">
+                                    <p class="mb-2">📸 คลิกเพื่อเลือกรูปภาพ</p>
+                                    <small class="text-muted">หรือลากไฟล์มาวางที่นี่</small><br>
+                                    <small class="text-muted">รองรับ: JPG, PNG, GIF (สูงสุด 5MB)</small>
+                                </div>
+                                
+                                <!-- Preview รูปภาพ -->
+                                <div id="image-preview" style="display: none;">
+                                    <img id="preview-img" class="image-preview" src="" alt="Preview">
+                                    <br><br>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" id="remove-image">
+                                        🗑️ ลบรูป
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- เก็บ URL รูปภาพที่อัปโหลดแล้ว -->
+                            <input type="hidden" id="product-image-url">
+                        </div>
+
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="product-instock" checked>
+                            <label class="form-check-label">มีสินค้าในสต็อก</label>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary" id="submit-btn">
+                                ➕ เพิ่มสินค้า
+                            </button>
+                            <button type="button" class="btn btn-secondary d-none" id="cancel-btn">
+                                ❌ ยกเลิก
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- รายการสินค้า -->
+            <div class="col-md-8">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4>📦 รายการสินค้า</h4>
+                    <button class="btn btn-outline-primary" onclick="loadProducts()">
+                        🔄 รีเฟรช
+                    </button>
+                </div>
+
+                <!-- Loading -->
+                <div id="loading" class="text-center">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p>กำลังโหลดข้อมูล...</p>
+                </div>
+
+                <!-- ตารางสินค้า -->
+                <div id="products-table" class="d-none">
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>รูป</th>
+                                    <th>ชื่อสินค้า</th>
+                                    <th>ราคา</th>
+                                    <th>หมวดหมู่</th>
+                                    <th>สถานะ</th>
+                                    <th>จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="products-tbody">
+                                <!-- ข้อมูลสินค้าจะแสดงที่นี่ -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- ไม่มีสินค้า -->
+                <div id="no-products" class="text-center text-muted d-none">
+                    <p>ไม่มีสินค้า</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/admin.js"></script>
+</body>
+</html>

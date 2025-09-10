@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>รายละเอียดสินค้า</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">🛒 My Shop</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="index.html">สินค้าทั้งหมด</a>
+                <a class="nav-link" href="admin.html">จัดการสินค้า</a>
+                <a class="nav-link" href="#" id="cart-link">
+                    ตะกร้า (<span id="cart-count">0</span>)
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Loading -->
+        <div id="loading" class="text-center">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2">กำลังโหลดข้อมูลสินค้า...</p>
+        </div>
+
+        <!-- Product not found -->
+        <div id="not-found" class="text-center d-none">
+            <h3 class="text-muted">ไม่พบสินค้า</h3>
+            <p class="text-muted">สินค้าที่คุณต้องการหาไม่มีในระบบ</p>
+            <a href="index.html" class="btn btn-primary">กลับไปหน้าหลัก</a>
+        </div>
+
+        <!-- Product Detail -->
+        <div id="product-detail" class="d-none">
+            <div class="row">
+                <!-- Product Image -->
+                <div class="col-md-6">
+                    <div class="product-image-container position-relative">
+                        <img id="product-image" 
+                             src="" 
+                             alt="" 
+                             class="img-fluid rounded shadow-sm"
+                             style="width: 100%; max-height: 500px; object-fit: cover;">
+                        <span id="stock-badge" class="badge position-absolute" style="top: 15px; right: 15px;">
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Product Info -->
+                <div class="col-md-6">
+                    <div class="product-info">
+                        <!-- Category -->
+                        <span id="product-category" class="badge bg-secondary mb-2"></span>
+                        
+                        <!-- Product Name -->
+                        <h2 id="product-name" class="mb-3"></h2>
+                        
+                        <!-- Price -->
+                        <div class="price-section mb-4">
+                            <h3 id="product-price" class="price text-primary mb-0"></h3>
+                        </div>
+                        
+                        <!-- Description -->
+                        <div class="description-section mb-4">
+                            <h5>รายละเอียดสินค้า</h5>
+                            <p id="product-description" class="text-muted"></p>
+                        </div>
+                        
+                        <!-- Actions -->
+                        <div class="actions-section">
+                            <div class="d-grid gap-2 d-md-block">
+                                <button id="add-to-cart-btn" 
+                                        class="btn btn-primary btn-lg px-4" 
+                                        onclick="addToCartFromDetail()">
+                                    🛒 เพิ่มในตะกร้า
+                                </button>
+                                <button class="btn btn-outline-secondary btn-lg px-4" 
+                                        onclick="window.history.back()">
+                                    ← กลับ
+                                </button>
+                            </div>
+                            
+                            <!-- Social Share (Optional) -->
+                            <div class="mt-3">
+                                <small class="text-muted">แชร์สินค้า:</small>
+                                <div class="btn-group ms-2" role="group">
+                                    <button class="btn btn-sm btn-outline-primary" onclick="shareProduct('facebook')">
+                                        Facebook
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-info" onclick="shareProduct('twitter')">
+                                        Twitter
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-success" onclick="shareProduct('line')">
+                                        Line
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Related Products -->
+            <div class="mt-5">
+                <h4 class="mb-3">สินค้าที่เกี่ยวข้อง</h4>
+                <div id="related-products" class="row">
+                    <!-- Related products will be populated here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cart Modal -->
+    <div class="modal fade" id="cart-modal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">ตะกร้าสินค้า</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="cart-items">
+                    <!-- Cart items will be populated here -->
+                </div>
+                <div class="modal-footer">
+                    <div class="me-auto">
+                        <strong>รวม: <span id="cart-total">0</span> บาท</strong>
+                    </div>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ปิด</button>
+                    <button type="button" class="btn btn-primary">สั่งซื้อ</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/cart.js"></script>
+    <script>
+        const API_URL = 'http://localhost:3000/api';
+        let currentProduct = null;
+
+        // Get product ID from URL
+        function getProductIdFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get('id');
+        }
+
+        // Load product details
+        async function loadProductDetail() {
+            const productId = getProductIdFromUrl();
+            
+            if (!productId) {
+                showNotFound();
+                return;
+            }
+
+            try {
+                showLoading(true);
+                
+                const response = await fetch(`${API_URL}/products/${productId}`);
+                
+                if (!response.ok) {
+                    throw new Error('Product not found');
+                }
+
+                currentProduct = await response.json();
+                displayProduct(currentProduct);
+                await loadRelatedProducts(currentProduct.category, currentProduct.id);
+                
+            } catch (error) {
+                console.error('Error loading product:', error);
+                showNotFound();
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Display product information
+        function displayProduct(product) {
+            // Update page title
+            document.title = `${product.name} - My Shop`;
+            
+            // Update product info
+            document.getElementById('product-image').src = `${API_URL.replace('/api', '')}${product.image}`;
+            document.getElementById('product-image').alt = product.name;
+            document.getElementById('product-name').textContent = product.name;
+            document.getElementById('product-price').textContent = `${product.price.toLocaleString()} บาท`;
+            document.getElementById('product-description').textContent = product.description;
+            document.getElementById('product-category').textContent = getCategoryName(product.category);
+            
+            // Stock badge
+            const stockBadge = document.getElementById('stock-badge');
+            stockBadge.className = `badge position-absolute ${product.inStock ? 'bg-success' : 'bg-danger'}`;
+            stockBadge.textContent = product.inStock ? 'มีสินค้า' : 'สินค้าหมด';
+            
+            // Add to cart button
+            const addToCartBtn = document.getElementById('add-to-cart-btn');
+            if (product.inStock) {
+                addToCartBtn.disabled = false;
+                addToCartBtn.className = 'btn btn-primary btn-lg px-4';
+            } else {
+                addToCartBtn.disabled = true;
+                addToCartBtn.className = 'btn btn-secondary btn-lg px-4';
+                addToCartBtn.innerHTML = '😔 สินค้าหมด';
+            }
+            
+            // Show product detail
+            document.getElementById('product-detail').classList.remove('d-none');
+        }
+
+        // Load related products
+        async function loadRelatedProducts(category, currentProductId) {
+            try {
+                const response = await fetch(`${API_URL}/products?category=${category}`);
+                const products = await response.json();
+                
+                // Filter out current product and limit to 4
+                const related = products
+                    .filter(p => p.id !== currentProductId)
+                    .slice(0, 4);
+
+                displayRelatedProducts(related);
+                
+            } catch (error) {
+                console.error('Error loading related products:', error);
+            }
+        }
+
+        // Display related products
+        function displayRelatedProducts(products) {
+            const container = document.getElementById('related-products');
+            
+            if (products.length === 0) {
+                container.innerHTML = '<p class="text-muted">ไม่มีสินค้าที่เกี่ยวข้อง</p>';
+                return;
+            }
+
+            container.innerHTML = products.map(product => `
+                <div class="col-md-3 col-6 mb-3">
+                    <div class="card product-card h-100">
+                        <div class="position-relative">
+                            <img src="${API_URL.replace('/api', '')}${product.image}" 
+                                 class="card-img-top product-image" 
+                                 alt="${product.name}"
+                                 onerror="this.src='/images/placeholder.jpg'">
+                            <span class="badge ${product.inStock ? 'bg-success' : 'bg-danger'} stock-badge">
+                                ${product.inStock ? 'มีสินค้า' : 'สินค้าหมด'}
+                            </span>
+                        </div>
+                        <div class="card-body d-flex flex-column">
+                            <h6 class="card-title">${product.name}</h6>
+                            <div class="price mb-2">${product.price.toLocaleString()} บาท</div>
+                            <div class="mt-auto">
+                                <button class="btn btn-outline-primary btn-sm w-100" 
+                                        onclick="window.location.href='product-detail.html?id=${product.id}'">
+                                    ดูรายละเอียด
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Add to cart from detail page
+        function addToCartFromDetail() {
+            if (currentProduct && currentProduct.inStock) {
+                cart.addToCart(currentProduct.id);
+            }
+        }
+
+        // Share product
+        function shareProduct(platform) {
+            const url = window.location.href;
+            const title = currentProduct ? currentProduct.name : 'สินค้าดีๆ';
+            const text = `ดูสินค้าดีๆ นี้: ${title}`;
+
+            let shareUrl;
+            
+            switch (platform) {
+                case 'facebook':
+                    shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+                    break;
+                case 'twitter':
+                    shareUrl = `https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+                    break;
+                case 'line':
+                    shareUrl = `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(url)}`;
+                    break;
+                default:
+                    return;
+            }
+
+            window.open(shareUrl, '_blank', 'width=600,height=400');
+        }
+
+        // Utility functions
+        function getCategoryName(category) {
+            const categories = {
+                'smartphone': 'มือถือ',
+                'laptop': 'โน้ตบุ๊ก',
+                'tablet': 'แท็บเล็ต',
+                'accessory': 'อุปกรณ์เสริม'
+            };
+            return categories[category] || category;
+        }
+
+        function showLoading(show) {
+            const loading = document.getElementById('loading');
+            if (show) {
+                loading.classList.remove('d-none');
+            } else {
+                loading.classList.add('d-none');
+            }
+        }
+
+        function showNotFound() {
+            document.getElementById('not-found').classList.remove('d-none');
+        }
+
+        // Handle image error
+        document.getElementById('product-image').onerror = function() {
+            this.src = '/images/placeholder.jpg';
+        };
+
+        // Initialize when DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            loadProductDetail();
+        });
+    </script>
+</body>
+</html>
